@@ -151,7 +151,7 @@ function sceneWinter(ctx, u) {
   const lay = [];
   for (const f of S.snow) { const dt = (f.t - u) * 0.5; if (dt > 4) continue; const y = dt > 0 ? f.y - f.v * dt : f.y, k = dt > 0 ? clamp(dt * 2) : 0; if (y < -20 - cam) continue; dot(ctx, lerp(f.x, f.x0 + 26 * Math.sin(dt * 2 + f.ph), k) - dt * f.v * 0.22 * (dt > 0), y, f.R, C.paper); }
   ctx.restore();
-  const t = pick(['Vaatler tutmadı, ödenekler kesildi.'], ['Vaatler tutmadı,', 'ödenekler kesildi.']); t.forEach((q, i) => say(ctx, u, q, KW.x + pick(6, 0), pick(925, 1420) + i * 100, fit(q, pick(960, 900), pick(62, 84)), C.butter, { u0: 46.6 + i * 0.3, u1: 50.2, stag: 0.02 }));
+  const t = pick(['Vaatler tutmadı, ödenekler kesildi.'], ['Vaatler tutmadı,', 'ödenekler kesildi.']); t.forEach((q, i) => say(ctx, u, q, KW.x + pick(26, 0), pick(925, 1420) + i * 100, fit(q, pick(850, 900), pick(62, 84)), C.butter, { u0: 46.6 + i * 0.3, u1: 50.2, stag: 0.02 }));
 }
 
 // ================================================================ 52-66  1986 hatadan öğrenmek
@@ -199,7 +199,7 @@ function bakeChess() { const B = D.boards, sq = (f) => { const a = new Array(64)
 function sceneChess(ctx, u) {
   fill(ctx, C.ink); const fr = S.chess, B = D.boards; let k = -1; while (k < 36 && u >= plyU(k + 1)) k++;
   const tilt = io(u, 66, 68.2), end = io(u, 72.8, 73.6), f = pick(1500, 1500), d0 = f * 8 / (2 * ST.r);
-  const pr = camera({ yaw: lerp(0, -0.5, tilt) + (u - 66) * 0.035 * tilt - end * 0.15, pitch: lerp(Math.PI / 2, 0.80, tilt), dist: lerp(lerp(d0, pick(16.6, 16.4), tilt), pick(12.4, 12.6), end), f, cx: ST.x - pick(20, 0) * tilt + pick(90, 0) * end, cy: ST.y + 10 * tilt + pick(0, 40) * end, t: [lerp(0, -0.9, end), 0, lerp(0, 0.9, end)] });
+  const pr = camera({ yaw: lerp(0, -0.5, tilt) + (u - 66) * 0.035 * tilt - end * 0.15, pitch: lerp(Math.PI / 2, 0.80, tilt), dist: lerp(lerp(d0, pick(17.5, 16.4), tilt), pick(12.4, 12.6), end), f, cx: ST.x + pick(44, 0) * tilt + pick(40, 0) * end, cy: ST.y + 10 * tilt + pick(0, 40) * end, t: [lerp(0, -0.9, end), 0, lerp(0, 0.9, end)] });
   const edge = 0.34 * tilt, q = (x, y, z) => pr(x, y, z); poly(ctx, [q(-4 - edge, -0.02, -4 - edge), q(4 + edge, -0.02, -4 - edge), q(4 + edge, -0.02, 4 + edge), q(-4 - edge, -0.02, 4 + edge)], C.butter);
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) poly(ctx, [pr(c - 4, 0, 3 - r), pr(c - 3, 0, 3 - r), pr(c - 3, 0, 4 - r), pr(c - 4, 0, 4 - r)], (r + c) % 2 ? C.ice : C.blue);
   const L = []; const st = fr[Math.max(0, k)], mv = k >= 0 ? B.mv[k] : null, gap = k >= 0 && k < 36 ? plyU(k + 1) - plyU(k) : 1, mp = k >= 0 ? prog(u, plyU(k), plyU(k) + Math.min(0.34, gap * 0.9)) : 0;
@@ -337,7 +337,7 @@ function sceneImage(ctx, u) {
   if (hi < 1) { fill(ctx, C.ink); const gr = lerp(0.47, 0.72, io(u, 141.4, 142.4)); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = (j * nx + i) * 3, d = Math.hypot(i / nx - 0.5, (j / ny - 0.5)), ap = clamp((u - 135.4 - d * 0.9) * 2.2); if (ap <= 0) continue; const c = [0, 1, 2].map((e) => Math.round(lerp(DF[o0 + q + e], DF[o1 + q + e], f))); ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.beginPath(); ctx.arc((i + 0.5) * p, (j + 0.5) * (H / ny), p * gr * ap, 0, TAU); ctx.fill(); } }
   if (hi > 0) { ctx.globalAlpha = hi; ctx.drawImage(D.cat, 0, 0, W, H); ctx.globalAlpha = 1; } if (zz > 1.02) dot(ctx, BALL.x, BALL.y, BALL.r * 1.02, `rgba(255,61,20,${E.inCubic(prog(u, 143.9, 144.8))})`); ctx.restore();
   // istem kutusu
-  const t = 'halıda uyuyan bir kedi', s = pick(74, 76), L = shape(t), n = Math.floor(clamp((u - 136.3) / 1.5) * t.length), bw = L.w * s + 130, bh = s * 1.75, bx = (W - bw) / 2, by = pick(884, 1420), kk = springU(u, 135.9, SPRING.snappy) * (1 - E.inBack(prog(u, 142.9, 143.5), 1.6)); if (kk > 0) { ctx.save(); ctx.translate(0, (1 - kk) * 330); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill(); L.gs.slice(0, n).forEach((g) => put(ctx, g.g, bx + 52 + g.x * s, by + s * 1.2, s, C.paper)); const cx = n ? L.gs[n - 1].x + L.gs[n - 1].g.adv : 0; dot(ctx, bx + 52 + cx * s + 26, by + s * 0.94, 17 * (n < t.length || Math.floor(u * 2) % 2 ? 1 : 0.35), C.verm); ctx.restore(); }
+  const t = 'halıda uyuyan bir kedi', s = pick(74, 76), L = shape(t), n = Math.floor(clamp((u - 136.3) / 1.5) * t.length), bw = L.w * s + 130, bh = s * 1.75, bx = (W - bw) / 2, by = pick(884, 1420), kk = springU(u, 135.9, SPRING.snappy) * (1 - E.inBack(prog(u, 142.9, 143.5), 1.6)); if (kk > 0) { ctx.save(); ctx.translate(0, (1 - kk) * 330); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill(); L.gs.slice(0, n).forEach((g) => put(ctx, g.g, bx + 52 + g.x * s, by + s * 1.2, s, C.paper)); const cx = n ? L.gs[n - 1].x + L.gs[n - 1].g.adv : 0; dot(ctx, bx + 52 + cx * s + 34, by + s * 0.94, 17 * (n < t.length || Math.floor(u * 2) % 2 ? 1 : 0.35), C.verm); ctx.restore(); }
   say(ctx, u, '2022', pick(104, 65), pick(172, 436), pick(176, 236), C.paper, { u0: 140.6, u1: 143.3, stag: 0.06 }); say(ctx, u, 'Kelimeler görüntü oldu.', pick(560, 72), pick(170, 546), fit('Kelimeler görüntü oldu.', pick(1180, 936), 104), C.paper, { u0: 140.9, u1: 143.3, stag: 0.02 });
 }
 function sceneDays(ctx, u) {
