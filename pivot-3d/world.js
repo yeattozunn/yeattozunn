@@ -4,12 +4,12 @@ export function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15
 const B=(c,o={})=>new THREE.MeshBasicMaterial({color:c,...o});
 export function world(){
   const S=new THREE.Scene();S.background=new THREE.Color('#0b0a1a');S.fog=new THREE.Fog('#1a1230',60,230);
-  S.add(new THREE.HemisphereLight('#dfe4ff','#3c6a2c',1.5));
+  S.add(new THREE.HemisphereLight('#e6e4ff','#6d6a4c',1.5));
   const sun=new THREE.DirectionalLight('#fff6e6',2.6);sun.position.set(-14,30,24);sun.target.position.set(0,0,10);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:90});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;S.add(sun,sun.target);const fill=new THREE.DirectionalLight('#cfd8ff',.9);fill.position.set(10,12,-24);S.add(fill);
   // pitch: 1 texel = 1/36 m in the painted zone
   const PX=36,W=76,H=60,r=rng(7);
   const t=makeTex(W*PX,H*PX,(x,w,h)=>{x.scale(PX,PX);
-    for(let i=0;i<H/5.5;i++){x.fillStyle=i%2?'#3f8f22':'#4a9f28';x.fillRect(0,i*5.5+4,W,5.5)}x.fillStyle='#4a9f28';x.fillRect(0,0,W,4);
+    for(let i=0;i<H/5.5;i++){x.fillStyle=i%2?'#2c6e1f':'#347d25';x.fillRect(0,i*5.5+4,W,5.5)}x.fillStyle='#347d25';x.fillRect(0,0,W,4);
     for(let i=0;i<16000;i++){x.fillStyle=r()<.5?'rgba(20,70,10,.13)':'rgba(170,220,90,.10)';x.fillRect(r()*W,r()*H,.03,.12+r()*.22)}
     for(let i=0;i<70;i++){const X=r()*W,Y=r()*H,g=x.createRadialGradient(X,Y,0,X,Y,3);g.addColorStop(0,'rgba(20,70,14,.12)');g.addColorStop(1,'rgba(20,70,14,0)');x.fillStyle=g;x.fillRect(X-3,Y-3,6,6)}
     x.translate(W/2,4);x.strokeStyle='#f3f7ec';x.lineWidth=.13;x.fillStyle='#f3f7ec';

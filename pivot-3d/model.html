@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Arc;src:url(node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2);font-weight:100 900;font-stretch:62% 125%}</style><canvas id="c" width="1800" height="1500"></canvas>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';import {Player,POSE,loadBodies,toon,run} from './player.js';
+try{await document.fonts.load('900 40px Arc');await loadBodies();const W=1800,H=1500,R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});R.setSize(W,H,false);R.shadowMap.enabled=true;R.toneMapping=THREE.NoToneMapping;
+const S=new THREE.Scene();S.background=new THREE.Color('#2f5f2a');S.add(new THREE.HemisphereLight('#c9ccff','#54703c',1.7));const L=new THREE.DirectionalLight('#fff3df',2.3);L.position.set(-6,9,7);L.castShadow=true;L.shadow.mapSize.set(4096,4096);Object.assign(L.shadow.camera,{left:-7,right:7,top:7,bottom:-7});L.shadow.bias=-.0008;L.shadow.normalBias=.015;S.add(L);
+const g=new THREE.Mesh(new THREE.PlaneGeometry(60,60),toon('#356b2c'));g.rotation.x=-Math.PI/2;g.receiveShadow=true;S.add(g);
+const q=new URLSearchParams(location.search),mode=q.get('m')||'a';const cam=new THREE.PerspectiveCamera(30,W/H,.05,100);
+const bat={kit:'gs',num:'83',name:'BATRAKOV',skin:'#dba883',hair:'#4a2f1d'},d2={kit:'fcb',num:'3',skin:'#8a5a3e',hair:'#17110e',body:'b',style:'afro'},gk={kit:'gk',num:'1',skin:'#d7a27c',hair:'#2a1a12',beard:.4},osi={kit:'gs',num:'45',name:'OSIMHEN',skin:'#5b3827',hair:'#d9c58a',body:'b',style:'flat',beard:.5},leao={kit:'gs',num:'10',name:'LEAO',skin:'#6d442f',hair:'#17110f',body:'b',style:'dread',beard:.5};
+const put=(c,x,z,y,p)=>{const a=new Player(c);a.set(x,z,y,p);S.add(a.g)};
+if(mode==='a'){put(bat,-2.1,0,Math.PI,POSE.stand);put(bat,-1,0,0,POSE.stand);put(d2,.1,0,Math.PI*.8,POSE.stand);put(gk,1.3,0,Math.PI,POSE.gkSet);put(osi,2.4,0,Math.PI*1.15,POSE.stand);
+ put(leao,-2.2,-2.4,Math.PI*.85,run(.1,1));put(bat,-.9,-2.4,Math.PI*.6,run(.35,1));put(bat,.5,-2.4,.3,POSE.wind);put(bat,1.8,-2.4,Math.PI*.9,POSE.strike);put(d2,3,-2.4,Math.PI*1.1,POSE.lunge);cam.position.set(0,2.2,9.2);cam.lookAt(.2,.95,-.8)}
+else{put(bat,-.33,0,Math.PI*.93,POSE.stand);put(osi,.33,0,Math.PI*1.1,POSE.stand);cam.fov=22;cam.updateProjectionMatrix();cam.position.set(0,1.62,2.7);cam.lookAt(0,1.5,0)}
+R.render(S,cam);window.ready=true}catch(e){window.err=String(e.stack)}
+</script>

@@ -8,3 +8,5 @@ Kodla çizilen 3D reel (three.js, 1080x1920, 30 fps). İlk sahne: Galatasaray �
 - `footage/` maç klibinin kareleridir, repoya eklenmez. Kareler yoksa `--nofootage` kullan.
 
 `npm i && ./build.sh` iki sürümü `out/` içine yazar. Tek kare bakmak için: `./sheet.sh 1.2,7.5,10.5 3x1`
+
+Oyuncu gövdesi `body/*.bin`: MakeHuman / MPFB2 verisinden (CC0) `body/build.py` ile üretilir; veri `anny` paketinin içinde gelir (`pip download anny --no-deps`, sonra `uv run body/build.py <anny/data/mpfb2>`). Forma, saç ve yüz `player.js` içinde boyanır. Modele tek başına bakmak için: `node model.cjs`. Belirli anlar için: `sh shots.sh 1.3,7.7`.

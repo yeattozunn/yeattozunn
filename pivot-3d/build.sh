@@ -1,8 +1,14 @@
 #!/bin/sh
+# full build; frames are overwritten in place, nothing is deleted
 set -e
-uv run -q audio.py; rm -rf out/fr out/fr_nf
-node render.cjs
+uv run -q audio.py; mkdir -p out/fr out/fr_nf
+N=$(( $(nproc)/2 )); [ $N -lt 1 ] && N=1
+node render.cjs --to 8.2 --jobs $N & A=$!
+node render.cjs --from 8.2 --jobs $N & B=$!
+wait $A; wait $B
 node render.cjs --nofootage --to 1.1
-for f in out/fr/*.jpg; do b=$(basename $f); [ -e out/fr_nf/$b ] || cp $f out/fr_nf/$b; done
+for f in out/fr/*.jpg; do b=$(basename $f .jpg); [ $(expr $b + 0) -lt 33 ] || cp $f out/fr_nf/; done
 enc(){ ffmpeg -v error -y -framerate 30 -i $1/%04d.jpg -i out/audio.wav -af loudnorm=I=-14:TP=-1.5 -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart $2; }
-enc out/fr out/80-santim.mp4; enc out/fr_nf out/80-santim-klipsiz.mp4
+enc out/fr out/80-santim-v2.mp4 & A=$!
+enc out/fr_nf out/80-santim-v2-klipsiz.mp4 & B=$!
+wait $A; wait $B
