@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {Player,POSE,run,mix,toon,loadBodies} from './player.js';
 import {TR,BALL,GAP} from './tracks.js';
 import {world,ballTex} from './world.js';
-export const DUR=16.4,FPS=30;
+const VO=await(await fetch('vo.json')).json(),DUR=VO.dur,FPS=30;
 const W=1080,H=1920,cv=document.getElementById('c'),x=cv.getContext('2d');
 const FOOT=!new URLSearchParams(location.search).has('nofootage');
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),sm=p=>{p=clamp(p);return p*p*p*(p*(6*p-15)+10)},lerp=(a,b,k)=>a+(b-a)*k,out=p=>1-(1-clamp(p))**3,back=p=>{p=clamp(p);return 1+2.4*(p-1)**3+1.4*(p-1)**2};
@@ -16,7 +16,7 @@ const TIME=[[0,231],[1.233,268],[1.25,267.2],[6.9,267.6],[7.7,268.9],[8.3,270.4]
 const fr=t=>lin(TIME,t)[0];
 // keyed actions: [frame, pose|null(run/stand), yaw deg]. yaw 0 = towards the goal, 90 = viewer's right
 const ACT={
-  bat:[[226,0,52],[262,0,38],[267.4,'wind',20],[269,'strike',8],[269.8,'strike',2],[272,'follow',4],[275,'follow',10],[279,0,40],[300,0,60]],
+  bat:[[226,0,52],[262,0,38],[267.4,'wind',20],[269,'strike',8],[269.8,'strike',2],[270.9,'follow',4],[275,'follow',10],[279,0,40],[300,0,60]],
   d1:[[226,'stand',215],[240,'ready',200],[266,'ready',190],[268,'ready',186],[273,'lunge',180],[276,'lunge',180],[281,'kneel',185],[300,'kneel',185]],
   d2:[[226,'ready',190],[238,'ready',200],[246,'slide',205],[269,'slide',205],[273.5,'astride',190],[290,'astride',185],[300,'stand',185]],
   gk:[[226,'ready',215],[240,0,130],[254,'gkSet',178],[275,'gkSet',182],[281,'gkDrop',184],[287,'gkFall',190],[294,'gkFall',190],[300,'gkKnee',185]],
@@ -68,12 +68,11 @@ const proj=p=>{const q=v3(...p).project(cam);return[(q.x*.5+.5)*W,(.5-q.y*.5)*H]
 const font=(s,w=900,st='62%')=>{x.font=`${w} ${s}px Arc`;x.fontStretch=st==='62%'?'extra-condensed':'normal'};
 function txt(s,X,Y,size,col='#fff',o={}){x.save();x.translate(X,Y);if(o.rot)x.rotate(o.rot);if(o.sc!=null)x.scale(o.sc,o.sc);if(o.skew)x.transform(1,0,-.16,1,0,0);font(size,o.w||900,o.st);x.textAlign=o.al||'center';x.globalAlpha=o.a??1;x.shadowColor='rgba(0,0,0,.65)';x.shadowBlur=size*.16;x.shadowOffsetY=size*.05;x.fillStyle=col;x.fillText(s,0,0);x.restore()}
 // captions: [start, end, [words], accent index]
-const CAP=[[.1,1.24,['Batrakov’un','önünde','2','savunmacı.'],2],[1.4,3.35,['Sen','Batrakov’sun.'],1],[3.65,5.1,['Sola','vurursan','savunmacı','kapatır.']],[5.35,6.85,['Sağa','vurursan','o','da','kapalı.']],[7.0,8.35,['O','da','araya','vurdu.'],2],[8.7,10.7,['İki','ayağın','arası','80','santim.'],3],[10.95,12.05,['Top','geçti,','hafif','sekti.'],3],[12.25,13.4,['Kaleci','ters','ayakta.'],1]];
-function captions(t){for(const[a,b,ws,ac]of CAP){if(t<a||t>b)continue;const step=Math.min(.17,(b-a-.45)/ws.length);const size=86;font(size,850);const sp0=size*.24;let lines=[[]],w=0;ws.forEach((s,i)=>{const l=x.measureText(s).width;if(w+l>880){lines.push([]);w=0}lines[lines.length-1].push([s,l,i]);w+=l+sp0});
-  lines.forEach((L,j)=>{const tot=L.reduce((s,q)=>s+q[1]+sp0,-sp0);let X=540-tot/2;for(const[s,l,i]of L){const k=(t-a-i*step)/.13;if(k>0)txt(s,X+l/2,(a===7?1690:a===1.4?1560:1500)+j*size*1.02+(1-out(k))*24,size,i===ac?'#ffc531':'#fff',{w:850,a:clamp(k*2)*clamp((b-t)/.08)});X+=l+sp0}})}}
+function captions(t){for(const p of VO.phrases){if(!p.show)continue;const a=p.at-.04,nx=VO.phrases.find(q=>q.at>p.at),b=Math.min(p.end+.22,nx.at-.03);if(t<a||t>b)continue;const size=86;font(size,850);const sp0=size*.24;let lines=[[]],w=0;p.words.forEach(([s,ts],i)=>{const l=x.measureText(s).width;if(w+l>880){lines.push([]);w=0}lines[lines.length-1].push([s,l,i,ts]);w+=l+sp0});
+  lines.forEach((L,j)=>{const tot=L.reduce((s,q)=>s+q[1]+sp0,-sp0);let X=540-tot/2;for(const[s,l,i,ts]of L){const k=(t-ts+.04)/.12;if(k>0)txt(s,X+l/2,(p.at>3.9&&p.at<7?490:1575)+j*size*1.02+(1-out(k))*24,size,i===p.accent?'#ffc531':'#fff',{w:850,a:clamp(k*2)*clamp((b-t)/.06)});X+=l+sp0}})}}
 function tag(t,a,b,s,col){if(t<a||t>b)return;const k=back((t-a)/.25);x.save();x.translate(540,330);x.scale(lerp(.7,1,k),lerp(.7,1,k));x.globalAlpha=clamp((t-a)/.1)*clamp((b-t)/.1);font(104);const w=x.measureText(s).width+84;x.transform(1,0,-.14,1,0,0);x.fillStyle=col;x.fillRect(-w/2,-92,w,124);x.fillStyle='#fff';x.textAlign='center';x.fillText(s,0,8);x.restore()}
 function mark(X,Y,s,ang,a=1){x.save();x.globalAlpha=a;x.translate(X,Y);x.lineCap='round';x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=s*.03;x.beginPath();x.moveTo(-s*.4,0);x.lineTo(s*.4,0);x.stroke();x.rotate(ang);x.strokeStyle='#c9dcea';x.lineWidth=s*.05;x.beginPath();x.moveTo(-s*.4,0);x.lineTo(s*.4,0);x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(0,0,s*.11,0,7);x.fill();x.restore()}
-function seek(t){
+function seek(T){const t=lin(VO.warp,T)[0];
   const f=fr(t),b=players(f);const cr=camera(t,f);
   // shooting lanes, on the grass from the ball
   const B=[b[0],.03,b[2]],lane=(xa,xb,p,stop)=>{const q=X=>[B[0]+(X-B[0])*p,.03,B[2]*(1-p)];const e=.05;if(p<=.01){poly(shot.red,[]);poly(shot.edge,[]);return}const l=q(xa),r=q(xb);poly(shot.red,[[B,l,r]]);const T=[];for(const c of[l,r]){const dx=c[0]-B[0],dz=c[2]-B[2],n=Math.hypot(dx,dz),nx=-dz/n*e,nz=dx/n*e;T.push([[B[0]+nx,.035,B[2]+nz],[B[0]-nx,.035,B[2]-nz],[c[0]+nx,.035,c[2]+nz]],[[c[0]+nx,.035,c[2]+nz],[B[0]-nx,.035,B[2]-nz],[c[0]-nx,.035,c[2]-nz]])}poly(shot.edge,T)};
@@ -100,7 +99,7 @@ function seek(t){
   if(top&&t>8.75){const m=gr-gl,k=back((t-8.75)/.25),a=proj([gl,.05,7.2]),c=proj([gr,.05,7.2]);x.save();x.strokeStyle='#fff';x.lineWidth=7;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(c[0],c[1]);for(const q of[a,c]){x.moveTo(q[0],q[1]-20);x.lineTo(q[0],q[1]+20)}x.stroke();x.restore();
     const s=(m<.85?.8:m).toFixed(1).replace('.',','),mx=(a[0]+c[0])/2;txt('YAKLAŞIK',540,300,58,'#fff',{sc:k,skew:1,w:800});txt(s+' m',540,490,230,'#ffc531',{sc:k,skew:1});txt('İKİ AYAK ARASI',540,565,58,'#fff',{sc:k,skew:1,w:800})}
   if(t>10.8&&t<11.25){const k=(t-10.8)/.45,q=proj([2.1,.14,8.8]);x.save();x.translate(...q);x.strokeStyle='#ffd23a';x.lineCap='round';x.globalAlpha=1-k;for(let i=0;i<11;i++){const a=i/11*6.283+.2,r=70+out(k)*190;x.lineWidth=12*(1-k)+2;x.beginPath();x.moveTo(Math.cos(a)*r,Math.sin(a)*r);x.lineTo(Math.cos(a)*(r+70*(1-k)),Math.sin(a)*(r+70*(1-k)));x.stroke()}x.restore()}
-  captions(t);
+  captions(T);
   if(t>13.95){const k=back((t-13.95)/.3);txt('GOL',540,520,430,'#ffc531',{sc:lerp(1.7,1,out((t-13.95)/.22)),skew:1,a:clamp((t-13.95)/.08)*clamp((14.95-t)/.12)})}
   if(t>15){const a=clamp((t-15)/.2);x.fillStyle=`rgba(10,8,24,${.74*a})`;x.fillRect(0,0,W,H);txt('80 SANTİM.',540,800,190,'#fff',{a,sc:lerp(1.12,1,out((t-15)/.3))});txt('SEN NEREYE VURURDUN?',540,900,82,'#ffc531',{a:clamp((t-15.2)/.2)});mark(540,1080,190,-.63*back((t-15.2)/.5),clamp((t-15.15)/.15));txt('PİVOT',540,1260,96,'#fff',{a:clamp((t-15.25)/.2)});txt('Konumlar maç görüntüsünden ölçüldü, yaklaşıktır',540,1680,38,'#c9dcea',{w:600,a:clamp((t-15.3)/.2),st:'n'})}
   else{mark(96,150,74,-.63);txt('PİVOT',150,166,46,'#fff',{al:'left',w:850,a:.95})}
