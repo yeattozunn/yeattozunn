@@ -12,3 +12,7 @@ Kodla çizilen 3D reel (three.js, 1080x1920, 30 fps). İlk sahne: Galatasaray �
 Oyuncu gövdesi `body/*.bin`: MakeHuman / MPFB2 verisinden (CC0) `body/build.py` ile üretilir; veri `anny` paketinin içinde gelir (`pip download anny --no-deps`, sonra `uv run body/build.py <anny/data/mpfb2>`). Forma, saç ve yüz `player.js` içinde boyanır. Modele tek başına bakmak için: `node model.cjs`. Belirli anlar için: `sh shots.sh 1.3,7.7`.
 
 Seslendirme: `vo.mp3` (tek kayıt), `vo.py` cümleleri sahnelere yerleştirir ve `vo.json` yazar; altyazı, kurgu hızı (`warp`) ve `audio.py` hep bu dosyayı okur.
+
+Batrakov'un gövdesi `body/bat.*`: `face_detect.py` fotoğraftaki ve modeldeki yüz noktalarını bulur (MediaPipe `face_landmarker.task` dosyası ister), `face_landmarks.py` ikisini eşleştirip `bat_warp.npz` yazar, `face_paint.py` yüzü düz tonlarla `bat_face.png` olarak boyar. Bu üçü yan yana, ara dosyaların durduğu bir klasörde çalıştırılır. Kafa `build.py` içinde bu noktalara göre bükülür.
+
+Altyazı fontu: Libre Baskerville (OFL, `fonts/`).

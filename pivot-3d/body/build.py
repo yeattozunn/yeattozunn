@@ -21,12 +21,19 @@ W=json.load(open(f'{D}/rigs/standard/weights.mixamo.json'))['weights'];RIG=json.
 GR=json.load(open(f'{D}/mesh_metadata/basemesh_vertex_groups.json'))
 idx=lambda n:np.concatenate([np.arange(a,b+1) for a,b in GR[n]])
 B=['Hips','Spine','Spine1','Spine2','Neck','Head']+[s+b for s in('Left','Right') for b in('Shoulder','Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase')]
-def build(eth,name):
+def build(eth,name,warp=None):
     M='macrodetails/';V=V0.copy()
     for e,k in eth.items():V+=target(M+f'{e}-male-young',k)
     for m,w,k in[('maxmuscle','averageweight',.30),('averagemuscle','averageweight',.30),('maxmuscle','minweight',.25),('averagemuscle','minweight',.15)]:
         V+=target(M+f'universal-male-young-{m}-{w}',k)+target(M+f'proportions/male-young-{m}-{w}-idealproportions',k*.7)
     body=idx('body');lo=V[body,1].min();s=1.80/(V[body,1].max()-lo);V=(V-[0,lo,0])*s
+    if warp:  # bend the head in x/y so its face landmarks land on the measured ones
+        from scipy.interpolate import RBFInterpolator
+        k=np.load(warp);a=np.array([(x,y) for y in(1.40,1.46,1.52) for x in(-.2,-.08,0,.08,.2)]+[(-.05,1.86),(0,1.88),(.05,1.86)]);S_=np.r_[k['src'],a];D_=np.r_[k['dst']-k['src'],a*0]
+        S_,i=np.unique(S_.round(5),axis=0,return_index=True);R_=RBFInterpolator(S_,D_[i],kernel='thin_plate_spline',smoothing=2e-6)
+        m=np.where((V[:,1]>1.46)&(np.abs(V[:,0])<.12))[0];V[m,:2]+=R_(V[m,:2])*np.clip((V[m,1]-1.46)/.05,0,1)[:,None]
+        for e in('l','r'):  # eyeballs stay round: move them as a whole
+            g_=idx(f'helper-{e}-eye');b0=(V0+(V-V0))[g_];c=b0.mean(0);d=b0-c;q=np.linalg.norm(d,axis=1).max();V[g_]=c+nrm(d)*np.linalg.norm(d[:,2]).max()/np.sqrt(len(d))*0+nrm(d)*np.abs(d[:,2]).max()
     J=lambda e:V[idx(e['cube_name'])].mean(0) if e['strategy']=='CUBE' else V[e['vertex_indices']].mean(0)
     H={k.split(':')[1]:J(b['head']) for k,b in RIG.items()};TL={k.split(':')[1]:J(b['tail']) for k,b in RIG.items()}
     w=np.zeros((len(V),len(B)));
@@ -76,23 +83,59 @@ def build(eth,name):
     # hair line: metres above the line, by azimuth round the head
     eL=V[idx('helper-l-eye')].mean(0);eR=V[idx('helper-r-eye')].mean(0);ey=(eL+eR)/2;hc=np.array([0,ey[1],H['Head'][2]+.005]);az=np.degrees(np.arctan2(np.abs(V[:,0]),V[:,2]-hc[2]))
     line=np.interp(az,[0,22,40,55,68,84,100,118,150,180],[.066,.068,.060,.035,-.012,-.004,.022,-.03,-.058,-.062]);hair=V[:,1]-ey[1]-line
+    if warp:line=np.interp(az,[0,22,36,50,64,78,92,112,150,180],[.082,.078,.066,.036,-.004,-.02,.012,-.03,-.058,-.062])+.004*np.sin(V[:,0]*60)
+    hair=V[:,1]-ey[1]-line
     ha=np.where((w[:,B.index('Head')]+w[:,B.index('Neck')]>.6)&(V[:,1]>ey[1]-.12),hair,-1)
-    nk=H['Neck'];hem=hy-.105;collar=lambda p:p[:,1]-(nk[1]+.012+.55*(-(p[:,2]-nk[2]))*.6)
-    cov=((V[:,1]>hem+.03)&(arm<.60)&(collar(V)<-.03)&(Aw('Hand')<.1))|((V[:,1]<=hem+.04)&(leg>-.5)&(leg<.735)&(Aw('Hand','ForeArm','Arm')<.1))
+    nk=H['Neck'];hem=hy-.150;collar=lambda p:p[:,1]-(nk[1]+.012+.55*(-(p[:,2]-nk[2]))*.6)
+    cov=((V[:,1]>hem+.03)&(arm<.74)&(collar(V)<-.03)&(Aw('Hand')<.1))|((V[:,1]<=hem+.04)&(leg>-.5)&(leg<.80)&(Aw('Hand','ForeArm','Arm')<.1))
     add(0,V,BF,N,np.where(cov,-3,ha))
     # hair shell
     q=BF[(ha[BF]>-.012).all(1)];off=np.interp(hair,[-.012,0,.03,.06,.1],[-.002,.0015,.006,.016,.021])+.004*np.exp(-(az/45)**2)*(hair>0)
+    if warp:off=np.interp(hair,[-.012,0,.03,.06,.1],[-.002,.001,.004,.010,.014])
     ph=smooth(V,q,3,.5);parts_h=ph+N*off[:,None];add(1,parts_h,q,None,ha)
+    if warp:
+        for e in('l','r'):
+            q=np.array([f for g,f in F if g==f'helper-{e}-eyelashes-2']);add(9,V,q)
+        # swept fringe: tapered locks walking over the scalp away from a parting on his left
+        from scipy.spatial import cKDTree
+        sk=np.where(ha>-.03)[0];hcn=np.array([0,ey[1]+.045,H['Head'][2]+.012]);dirs=nrm(V[sk]-hcn);rad=np.linalg.norm(V[sk]-hcn,axis=1);kd=cKDTree(dirs)
+        def surf(d):
+            ds,i=kd.query(d,k=6);ww=1/(ds+.02)**2;return (rad[i]*ww).sum()/ww.sum()
+        rg=np.random.default_rng(4);LP=[];LQ=[];LS=[];LT=[]
+        def lock(p0,dr,ln,wd,lift,shade,curl=0,nseg=9):
+            d=nrm(p0-hcn);t=np.array(dr,float);C=[];step=ln/nseg
+            for i in range(nseg+1):
+                R0=surf(d);u=i/nseg;C.append(hcn+d*(R0+.004+lift*np.sin(np.pi*min(1,u*.92+.12))**.8));t=nrm(t-d*(t@d));sd=np.cross(d,t);t=nrm(t+sd*curl*step*10-np.array([0,.25,0])*u*.35);d=nrm(d*R0+t*step)
+            C=np.array(C);o=len(LP);b=sum(len(a) for a in LP);rows=[]
+            for i in range(nseg+1):
+                u=i/nseg;tg=nrm(C[min(i+1,nseg)]-C[max(i-1,0)]);nn=nrm(C[i]-hcn);nn=nrm(nn-tg*(nn@tg));sd=np.cross(tg,nn);w_=wd*(np.sin(np.pi*(.03+.90*u**.75))**.7)*(1-u**5*.9);
+                rows.append([C[i]+sd*np.cos(a)*w_+nn*np.sin(a)*w_*.42 for a in np.linspace(0,2*np.pi,8,endpoint=False)])
+            LP.append(np.array(rows).reshape(-1,3));LS.append(np.full((nseg+1)*8,shade));LT.append(np.repeat(np.linspace(0,1,nseg+1),8))
+            LQ.append(np.array([[b+i*8+j,b+i*8+(j+1)%8,b+(i+1)*8+(j+1)%8,b+(i+1)*8+j] for i in range(nseg) for j in range(8)]))
+        top=ey[1]+.10
+        for row,zz in enumerate(np.linspace(.090,-.080,26)):      # front to crown, relative to head centre
+            for xx in np.linspace(.040,-.050,14):
+                x_=xx+rg.normal()*.004;z_=zz+rg.normal()*.005;y_=np.sqrt(max(.0009,1-(x_/.082)**2-(z_/.105)**2))*.085 if (x_/.082)**2+(z_/.105)**2<1 else .03
+                fr=np.clip((zz+.02)/.11,0,1);dv=[-1+rg.normal()*.12,.1,.10+.42*fr-.55*(1-fr)+rg.normal()*.12]
+                lock(hcn+np.array([x_,y_,z_]),dv,(.055+.03*rg.random()+.018*fr)*np.clip((xx+.095)/.085,.42,1),.0044+.0026*rg.random(),.009+.013*fr+.006*rg.random(),rg.random(),curl=rg.normal()*.25)
+        for zz in np.linspace(.080,-.06,24):                      # short side beyond the parting
+            for k_ in range(3):lock(hcn+np.array([.043+.010*k_,.066-.012*k_,zz+rg.normal()*.004]),[1,-.5,.15+rg.normal()*.2],.034+.01*rg.random(),.0038,.003,rg.random()*.6,nseg=6)
+        for a in np.linspace(-1.5,1.5,34):                        # crown to nape
+            for k_ in range(3):lock(hcn+np.array([np.sin(a)*.055,.055-.02*k_,-np.cos(a)*.075-.01*k_]),[np.sin(a)*.5,-1,-np.cos(a)*.6],.027,.0046,.0025,rg.random()*.7,nseg=6)
+        lp=np.concatenate(LP);lq=np.concatenate(LQ)[:,::-1];c_=np.cross(lp[lq[:,1]]-lp[lq[:,0]],lp[lq[:,3]]-lp[lq[:,0]]);ln_=np.zeros_like(lp)
+        for i in range(4):np.add.at(ln_,lq[:,i],c_)
+        lw=np.zeros((len(lp),len(B)));lw[:,B.index('Head')]=1
+        parts.append(dict(pid=8,P=lp,N=nrm(lp-hcn),R=lp,W=lw,arm=np.concatenate(LT),leg=np.zeros(len(lp)),ex=np.concatenate(LS),T=tri(lq)))
     # eyes
     for e in('l','r'):
         q=np.array([f for g,f in F if g==f'helper-{e}-eye']);c=V[idx(f'helper-{e}-eye')].mean(0);ww=np.zeros_like(w);ww[:,B.index('Head')]=1
         z=nrm(V-c);add(2,V,q,z,np.hypot(z[:,0],z[:,1])*np.where(z[:,2]>0,1,9),ww)
     # shirt
-    sel=(V[:,1]>hem-.05)&(arm<.92)&(collar(V)<.03)&(Aw('Hand')<.6);q=BF[sel[BF].all(1)]
+    sel=(V[:,1]>hem-.05)&(arm<.995)&(collar(V)<.03)&(Aw('Hand')<.6);q=BF[sel[BF].all(1)]
     P=V+N*.004;P=smooth(P,q,14,.6);Nn=normals(P,q);dn=np.clip((nk[1]-.12-V[:,1])/(nk[1]-.12-hem),0,1)
-    o=.012+.016*dn**1.3+.020*np.clip((arm-.15)/.6,0,1);P=P+Nn*o[:,None];P[:,2]+=-.010*dn*(V[:,2]<0)
+    o=.016+.030*dn**1.2+.022*np.clip((arm-.15)/.6,0,1);P=P+Nn*o[:,None];P[:,2]+=-.010*dn*(V[:,2]<0)
     for s,m in(('Left',x),('Right',~x)): # rounder, looser sleeve
-        a,b=H[s+'Arm'],H[s+'ForeArm'];d=nrm(b-a);k=np.clip((arm-.25)/.4,0,1)*m;c=a+((P-a)@d)[:,None]*d;r=P-c;R=np.linalg.norm(r,axis=1,keepdims=True);P=np.where(k[:,None]>0,c+r/np.maximum(R,1e-6)*(R*(1-.6*k[:,None])+.6*k[:,None]*.078),P)
+        a,b=H[s+'Arm'],H[s+'ForeArm'];d=nrm(b-a);k=np.clip((arm-.25)/.4,0,1)*m;c=a+((P-a)@d)[:,None]*d;r=P-c;R=np.linalg.norm(r,axis=1,keepdims=True);P=np.where(k[:,None]>0,c+r/np.maximum(R,1e-6)*(R*(1-.6*k[:,None])+.6*k[:,None]*(.086+.026*np.clip((arm-.3)/.5,0,1))[:,None]),P)
     P=smooth(P,q,3,.4);ex=np.minimum(V[:,1]-hem,-collar(V));add(3,P,q,None,ex)
     # long keeper sleeve
     q=BF[((arm>.45)&(arm<2.04))[BF].all(1)];P=smooth(V,q,10,.6);P=P+normals(P,q)*(.014+.006*np.exp(-((arm-1.05)/.2)**2))[:,None];add(7,P,q)
@@ -100,7 +143,7 @@ def build(eth,name):
     top=hy+.09;sel=(V[:,1]<top)&(leg<1.0)&(Aw('Hand','ForeArm','Arm')<.1);q=BF[sel[BF].all(1)]
     P=smooth(V+N*.004,q,12,.6);Nn=normals(P,q);k=np.clip(leg/.8,0,1);P=P+Nn*(.008+.012*k)[:,None]
     for s,m in(('Left',x),('Right',~x)):
-        a,b=H[s+'UpLeg'],H[s+'Leg'];d=nrm(b-a);kk=np.clip((leg-.12)/.5,0,1)*m;c=a+((P-a)@d)[:,None]*d+np.array([.012 if s=='Left' else -.012,0,-.004])*kk[:,None];r=P-c;R=np.linalg.norm(r,axis=1,keepdims=True);P=np.where(kk[:,None]>0,c+r/np.maximum(R,1e-6)*(R*(1-.7*kk[:,None])+.7*kk[:,None]*(.112+.0*k[:,None])),P)
+        a,b=H[s+'UpLeg'],H[s+'Leg'];d=nrm(b-a);kk=np.clip((leg-.12)/.5,0,1)*m;c=a+((P-a)@d)[:,None]*d+np.array([.012 if s=='Left' else -.012,0,-.004])*kk[:,None];r=P-c;R=np.linalg.norm(r,axis=1,keepdims=True);P=np.where(kk[:,None]>0,c+r/np.maximum(R,1e-6)*(R*(1-.7*kk[:,None])+.7*kk[:,None]*(.118+.016*k[:,None])),P)
     P=smooth(P,q,4,.4);add(4,P,q,None,V[:,1]-top)
     # socks and boots
     q=BF[((leg>1.10)&(leg<2.05))[BF].all(1)];P=smooth(V,q,3,.5);P=P+normals(P,q)*(.005+.004*np.exp(-((leg-1.24)/.05)**2))[:,None];add(5,P,q)
@@ -120,4 +163,6 @@ def build(eth,name):
     meta['joints']={b:[H[b].tolist(),TL[b].tolist()] for b in B};mo=V[idx('helper-upper-teeth')].mean(0);meta['mouth']=[0,float(mo[1]),float(V[body][np.abs(V[body][:,1]-mo[1])<.01][:,2].max())]
     open(f'body/{name}.bin','wb').write(buf);json.dump(meta,open(f'body/{name}.json','w'))
     print(name,off,len(c['T']),{b:np.round(H[b],3).tolist() for b in('Hips','Head','LeftArm','LeftForeArm','LeftHand','LeftUpLeg','LeftLeg','LeftFoot')},'eye',eL.round(3),'mouth',meta['mouth'])
+WARP=sys.argv[2] if len(sys.argv)>2 else 'body/bat_warp.npz'
+if __name__=='__main__':build({'caucasian':1.0},'bat',WARP)
 build({'caucasian':1.0},'a');build({'african':.85,'caucasian':.15},'b')

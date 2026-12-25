@@ -9,6 +9,6 @@ wait $A; wait $B
 node render.cjs --nofootage --to 1.7
 for f in out/fr/*.jpg; do b=$(basename $f .jpg); [ $(expr $b + 0) -lt 51 ] || cp $f out/fr_nf/; done
 enc(){ ffmpeg -v error -y -framerate 30 -i $1/%04d.jpg -i out/audio.wav -af loudnorm=I=-14:TP=-1.5 -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart $2; }
-enc out/fr out/80-santim-v3.mp4 & A=$!
-enc out/fr_nf out/80-santim-v3-klipsiz.mp4 & B=$!
+enc out/fr out/80-santim-v4.mp4 & A=$!
+enc out/fr_nf out/80-santim-v4-klipsiz.mp4 & B=$!
 wait $A; wait $B
